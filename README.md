@@ -19,6 +19,37 @@ Not supported: the AK820 Pro over 2.4 GHz or Bluetooth, and fan speed control.
 Other Colorful boards are untested; some share the same USB ID but use
 different LED offsets.
 
+## Setting everything up from scratch
+
+1. Uninstall or close SignalRGB and iGame Center; they control the same devices.
+2. Install [Artemis](https://artemis-rgb.com) and [OpenRGB](https://openrgb.org).
+   Keep OpenRGB running with its SDK server on (port 6742) for the RAM.
+3. In Artemis, install these from the Workshop: **OpenRGB Devices** (RAM) and
+   **Ambilight** (screen colours).
+4. Download the plugin zip from
+   [Releases](https://github.com/duhbinci/artemis-colorful-ajazz/releases) and
+   import it under Settings > Plugins.
+5. Turn on **both** features of the plugin; they are off by default:
+   - Colorful Motherboard Device Provider
+   - AJAZZ AK820 Pro Device Provider
+6. Copy [`setup/config.json`](setup/config.json) into the plugin's folder,
+   `C:\ProgramData\Artemis\Plugins\Artemis.Plugins.Colorful-a0e28f5c`, and reload
+   the plugin. It sets ARGB channel 2 to 120 LEDs; the default of 60 lights only
+   part of the case strip. Reinstalling the plugin can remove this file.
+7. Connect the AK820 Pro with its USB cable, not the 2.4 GHz dongle.
+8. Import [`setup/Screen-Ambience.zip`](setup/Screen-Ambience.zip) as a profile
+   to make every device follow the screen.
+
+### If something does not light up
+
+| Problem | Fix |
+| --- | --- |
+| Case lights run their own effect | The case hub is in button mode. Hold the case's LED button until it follows the motherboard |
+| Only part of the strip lights | Check `ledCount` in the plugin's `config.json` |
+| Keyboard or motherboard missing in Artemis | Turn on both plugin features (step 5) |
+| RAM missing | Start OpenRGB, then restart Artemis |
+| Keyboard not responding | Use the USB cable, then restart Artemis |
+
 ## Development status
 
 The plugin now implements a native device provider for the Colorful controller
