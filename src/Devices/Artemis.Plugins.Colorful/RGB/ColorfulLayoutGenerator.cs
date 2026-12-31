@@ -25,8 +25,7 @@ public static class ColorfulLayoutGenerator
         string fileName = SanitizeFileName(configuration.Model) + ".xml";
         string path = Path.Combine(directory, fileName);
         string content = Generate(configuration);
-        if (!File.Exists(path) || File.ReadAllText(path) != content)
-            File.WriteAllText(path, content);
+        LayoutFile.EnsureContent(path, content);
 
         return path;
     }

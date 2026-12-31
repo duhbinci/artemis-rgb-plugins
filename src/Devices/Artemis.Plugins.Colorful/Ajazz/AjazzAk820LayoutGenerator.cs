@@ -27,8 +27,7 @@ public static class AjazzAk820LayoutGenerator
 
         string path = Path.Combine(directory, "AJAZZ AK820 Pro.xml");
         string content = Generate();
-        if (!File.Exists(path) || File.ReadAllText(path) != content)
-            File.WriteAllText(path, content);
+        LayoutFile.EnsureContent(path, content);
 
         return path;
     }
