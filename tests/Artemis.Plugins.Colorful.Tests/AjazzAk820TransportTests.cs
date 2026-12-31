@@ -157,6 +157,46 @@ public sealed class AjazzAk820TransportTests
         Assert.Equal(5, channel.GetFeatureCalls);
     }
 
+    private sealed class DeadChannel : IFeatureReportChannel
+    {
+        public bool Disposed { get; private set; }
+        public void SetFeature(byte[] buffer) => throw new IOException("SetFeature failed.");
+        public void GetFeature(byte[] buffer) => throw new IOException("GetFeature failed.");
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void ApplyLivePerKey_AfterFailure_ReopensAndReselectsCustomMode()
+    {
+        DeadChannel dead = new();
+        FakeFeatureReportChannel replacement = new();
+        using AjazzAk820Transport transport = new(dead, 0, 0, () => replacement, reconnectIntervalMs: 0);
+        (byte r, byte g, byte b)[] colors = RampColors();
+
+        Assert.Throws<IOException>(() => transport.ApplyLivePerKey(colors));
+        transport.ApplyLivePerKey(colors);
+
+        Assert.True(dead.Disposed);
+        Assert.Equal(15, replacement.SetFeatureCalls.Count);
+        AssertHeader(replacement.SetFeatureCalls[0], 0x18);
+        AssertHeader(replacement.SetFeatureCalls[5], 0x20, value: 8);
+    }
+
+    [Fact]
+    public void ApplyLivePerKey_AfterFailure_ThrottlesReopenAttempts()
+    {
+        int attempts = 0;
+        using AjazzAk820Transport transport = new(new DeadChannel(), 0, 0,
+            () => { attempts++; return null; }, reconnectIntervalMs: 60_000);
+        (byte r, byte g, byte b)[] colors = RampColors();
+
+        Assert.Throws<IOException>(() => transport.ApplyLivePerKey(colors));
+        transport.ApplyLivePerKey(colors);
+        transport.ApplyLivePerKey(colors);
+
+        Assert.Equal(0, attempts);
+    }
+
     [Fact]
     public void DisposedTransport_IgnoresAllMethods()
     {

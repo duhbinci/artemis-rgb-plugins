@@ -33,21 +33,37 @@ public sealed class AjazzAk820Transport : IDisposable, IAjazzAk820Sink
     private const byte ModeBreath = 0x07;
     private const byte ModeCustom = 0x80;
 
-    private readonly IFeatureReportChannel _stream;
+    /// <summary>Minimum time between attempts to reopen a lost keyboard.</summary>
+    private const int DefaultReconnectIntervalMs = 5000;
+
+    private readonly Func<IFeatureReportChannel?>? _reopen;
+    private readonly int _reconnectIntervalMs;
+    private IFeatureReportChannel _stream;
+    private bool _connectionLost;
+    private long _lastReconnectTick;
     private readonly int _commandDelayMs;
     private readonly int _responseDelayMs;
     private readonly object _writeLock = new();
     private bool _disposed;
     private bool _liveModeSelected;
 
-    internal AjazzAk820Transport(IFeatureReportChannel stream, int commandDelayMs = DefaultCommandDelayMs, int responseDelayMs = DefaultResponseDelayMs)
+    internal AjazzAk820Transport(IFeatureReportChannel stream, int commandDelayMs = DefaultCommandDelayMs, int responseDelayMs = DefaultResponseDelayMs,
+        Func<IFeatureReportChannel?>? reopen = null, int reconnectIntervalMs = DefaultReconnectIntervalMs)
     {
+        _reopen = reopen;
+        _reconnectIntervalMs = reconnectIntervalMs;
         _stream = stream;
         _commandDelayMs = Math.Max(0, commandDelayMs);
         _responseDelayMs = Math.Max(0, responseDelayMs);
     }
 
     public static AjazzAk820Transport? TryOpen()
+    {
+        IFeatureReportChannel? channel = TryOpenChannel();
+        return channel == null ? null : new AjazzAk820Transport(channel, reopen: TryOpenChannel);
+    }
+
+    private static IFeatureReportChannel? TryOpenChannel()
     {
         foreach (HidDevice device in DeviceList.Local.GetHidDevices(VendorId, ProductId))
         {
@@ -56,7 +72,7 @@ public sealed class AjazzAk820Transport : IDisposable, IAjazzAk820Sink
             if (!device.TryOpen(out HidStream stream))
                 continue;
 
-            return new AjazzAk820Transport(new HidStreamFeatureChannel(stream));
+            return new HidStreamFeatureChannel(stream);
         }
 
         return null;
@@ -165,23 +181,63 @@ public sealed class AjazzAk820Transport : IDisposable, IAjazzAk820Sink
             if (_disposed)
                 return;
 
-            if (!_liveModeSelected)
-            {
-                SelectCustomMode();
-                _liveModeSelected = true;
-            }
+            if (_connectionLost && !TryReconnect())
+                return;
 
-            // Vendor live upload: write-only feature reports with no per-chunk
-            // readback, matching FUN_0044F0C0 / FUN_004329E0.
-            _stream.SetFeature(Control(CommandLive, 0x00, AjazzAk820KeyMap.LiveFrameChunkCount));
-            for (int chunk = 0; chunk < AjazzAk820KeyMap.LiveFrameChunkCount; chunk++)
+            try
             {
-                byte[] payload = new byte[FeatureReportLength];
-                Array.Copy(frame, chunk * 64, payload, 1, 64);
-                _stream.SetFeature(payload);
+                SendLiveFrame(frame);
             }
-            _stream.SetFeature(Control(CommandSave, 0x00, 0));
+            catch when (_reopen != null)
+            {
+                // The handle is dead after an unplug or mode switch; reopen it.
+                _connectionLost = true;
+                _lastReconnectTick = Environment.TickCount64;
+                throw;
+            }
         }
+    }
+
+    /// <summary>
+    /// Reopens the keyboard at most once per reconnect interval. Custom mode is
+    /// selected again afterwards, which writes to flash, hence the throttle.
+    /// </summary>
+    private bool TryReconnect()
+    {
+        long now = Environment.TickCount64;
+        if (now - _lastReconnectTick < _reconnectIntervalMs)
+            return false;
+        _lastReconnectTick = now;
+
+        _stream.Dispose();
+        IFeatureReportChannel? channel = _reopen?.Invoke();
+        if (channel == null)
+            return false;
+
+        _stream = channel;
+        _connectionLost = false;
+        _liveModeSelected = false;
+        return true;
+    }
+
+    private void SendLiveFrame(byte[] frame)
+    {
+        if (!_liveModeSelected)
+        {
+            SelectCustomMode();
+            _liveModeSelected = true;
+        }
+
+        // Vendor live upload: write-only feature reports with no per-chunk
+        // readback, matching FUN_0044F0C0 / FUN_004329E0.
+        _stream.SetFeature(Control(CommandLive, 0x00, AjazzAk820KeyMap.LiveFrameChunkCount));
+        for (int chunk = 0; chunk < AjazzAk820KeyMap.LiveFrameChunkCount; chunk++)
+        {
+            byte[] payload = new byte[FeatureReportLength];
+            Array.Copy(frame, chunk * 64, payload, 1, 64);
+            _stream.SetFeature(payload);
+        }
+        _stream.SetFeature(Control(CommandSave, 0x00, 0));
     }
 
     private void SelectCustomMode()
