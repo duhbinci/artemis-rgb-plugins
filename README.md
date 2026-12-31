@@ -1,28 +1,23 @@
-# Artemis Colorful Motherboard Plugin
+# Artemis Colorful and AJAZZ Plugin
 
-Artemis 2 device-provider plugin for the Colorful controller used by the
-COLORFIRE B850M-MEOW WIFI7 motherboard.
+Artemis 2 device-provider plugin for Colorful motherboard ARGB headers and the
+AJAZZ AK820 Pro keyboard. It talks to both directly, without SignalRGB.
 
-## Pass 1 scope
+## Supported devices
 
-- Motherboard-integrated RGB lighting.
-- RGB/ARGB lighting zones connected to motherboard headers and controlled by
-  the motherboard's onboard controller.
-- No fan speed, PWM, RPM, or fan-curve control.
-- Kingston RAM lighting is intentionally deferred to pass 2.
+| Device | Type | How it is controlled | Notes |
+| --- | --- | --- | --- |
+| Colorful COLORFIRE B850M-MEOW WIFI7 | Motherboard | This plugin (USB `2F4C:1018`) | Two 5V ARGB headers |
+| AJAZZ AK820 Pro | Keyboard | This plugin (USB `0C45:8009`) | Per-key colour, 82-key ANSI, USB cable only |
+| MONTECH SKY 3 | Case lighting | This plugin, through a motherboard ARGB header | Case hub must be in motherboard sync mode |
+| Kingston Fury DDR5 | RAM | [OpenRGB](https://openrgb.org) and the Artemis "OpenRGB Devices" plugin | Not handled by this plugin; OpenRGB must be running |
 
-## Hardware identification
+All four were tested together in Artemis. Other ARGB strips and fans on the
+motherboard's 5V headers should work the same way as the case lighting.
 
-| Property | Value |
-| --- | --- |
-| Motherboard | COLORFIRE B850M-MEOW WIFI7 |
-| Controller USB VID:PID | `2F4C:1018` |
-| USB device | Composite HID device |
-
-The controller is exposed as a composite USB device with multiple HID
-interfaces. The exact interface, report format, initialization sequence, and
-LED layout must be taken from the SignalRGB Colorful driver before writing
-hardware commands.
+Not supported: the AK820 Pro over 2.4 GHz or Bluetooth, and fan speed control.
+Other Colorful boards are untested; some share the same USB ID but use
+different LED offsets.
 
 ## Development status
 
