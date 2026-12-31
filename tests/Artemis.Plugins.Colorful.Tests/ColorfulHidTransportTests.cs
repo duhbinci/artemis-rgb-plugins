@@ -57,21 +57,7 @@ public sealed class ColorfulHidTransportTests
     }
 
     [Fact]
-    public void SendFrame_UnchangedFrame_WritesNothing()
-    {
-        (ColorfulHidTransport transport, FakeHidReportChannel channel) = Create();
-        byte[] data = Frame(200);
-        using (transport)
-        {
-            transport.SendFrame(data);
-            int initialWrites = channel.Writes.Count;
-            transport.SendFrame(data);
-            Assert.Equal(initialWrites, channel.Writes.Count);
-        }
-    }
-
-    [Fact]
-    public void SendFrame_ChangedPacket_WritesOnlyChangedPacketAndTerminator()
+    public void SendFrame_UnchangedFrame_ResendsEveryPacketAndTerminator()
     {
         (ColorfulHidTransport transport, FakeHidReportChannel channel) = Create();
         byte[] data = Frame(200);
@@ -79,40 +65,17 @@ public sealed class ColorfulHidTransportTests
         {
             transport.SendFrame(data);
             channel.Writes.Clear();
-
-            data[2 * ColorsPerPacket + 7] ^= 0x55;
             transport.SendFrame(data);
 
-            Assert.Equal(2, channel.Writes.Count);
-            AssertPacketHeader(channel.Writes[0], 2);
-            Assert.Equal(data.AsSpan(2 * ColorsPerPacket, ColorsPerPacket).ToArray(), channel.Writes[0][5..].ToArray());
-            AssertPacketHeader(channel.Writes[1], 0xFF);
+            Assert.Equal(11, channel.Writes.Count);
+            for (int packetIndex = 0; packetIndex < 10; packetIndex++)
+                AssertPacketHeader(channel.Writes[packetIndex], (byte)packetIndex);
+            AssertPacketHeader(channel.Writes[10], 0xFF);
         }
     }
 
     [Fact]
-    public void SendFrame_MultipleChangedPackets_WritesInOrder()
-    {
-        (ColorfulHidTransport transport, FakeHidReportChannel channel) = Create();
-        byte[] data = Frame(200);
-        using (transport)
-        {
-            transport.SendFrame(data);
-            channel.Writes.Clear();
-
-            data[0] ^= 0x01; // packet 0
-            data[9 * ColorsPerPacket + 1] ^= 0x02; // packet 9
-            transport.SendFrame(data);
-
-            Assert.Equal(3, channel.Writes.Count);
-            AssertPacketHeader(channel.Writes[0], 0);
-            AssertPacketHeader(channel.Writes[1], 9);
-            AssertPacketHeader(channel.Writes[2], 0xFF);
-        }
-    }
-
-    [Fact]
-    public void SendFrame_DifferentLength_ResetsCachedFrame()
+    public void SendFrame_ShorterFrame_WritesFewerPackets()
     {
         (ColorfulHidTransport transport, FakeHidReportChannel channel) = Create();
         using (transport)
