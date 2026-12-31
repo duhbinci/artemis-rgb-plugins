@@ -1,0 +1,11 @@
+{
+  "Guid": "5b0c1f0e-6a43-4d0b-9f57-3a1f1d2c7e64",
+  "MinimumVersion": "1.2026.101.2",
+  "Name": "Artemis Games",
+  "Icon": "GamepadVariant",
+  "Description": "Lighting data for individual games. Turn on only the games you play.",
+  "Version": "0.1.0.0",
+  "Main": "Artemis.Plugins.GameLights.dll",
+  "Website": "https://github.com/duhbinci/artemis-rgb-plugins",
+  "Repository": "https://github.com/duhbinci/artemis-rgb-plugins"
+}

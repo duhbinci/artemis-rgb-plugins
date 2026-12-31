@@ -1,7 +1,25 @@
-# Artemis Colorful and AJAZZ Plugin
+# Artemis Devices and Artemis Games
 
-Artemis 2 device-provider plugin for Colorful motherboard ARGB headers and the
-AJAZZ AK820 Pro keyboard. It talks to both directly, without SignalRGB.
+Two separate plugins for [Artemis](https://artemis-rgb.com). Install either one
+or both.
+
+| Plugin | What it does | Source |
+| --- | --- | --- |
+| **Artemis Devices** | Controls Colorful motherboard ARGB headers and the AJAZZ AK820 Pro keyboard directly, without SignalRGB. Shown in Artemis as "Colorful" | [`src/Devices`](src/Devices) |
+| **Artemis Games** | Gives Artemis live data from individual games. Each game has its own switch, so turn on only the ones you play | [`src/Games`](src/Games) |
+
+# Artemis Games
+
+| Game | Data | What it needs |
+| --- | --- | --- |
+| Ocarina of Time ([Triforce](https://triforceproject.com) PC port) | Hearts, rupees, child or adult Link, A-button action, map and its theme, boss fights, cutscenes, music; events for damage, healing, rupees and map changes | A file named `triforce_env.txt` next to `Triforce.exe` containing `HOS_CONTROL=artemis-oot` |
+
+Ocarina of Time has only been tested against a simulated game so far. The
+setting turns on Triforce's local control pipe, which only programs running
+under your own Windows account can open. The plugin only reads from it. Delete
+the file to turn it off again.
+
+# Artemis Devices
 
 ## Supported devices
 
@@ -27,7 +45,7 @@ different LED offsets.
 3. In Artemis, install these from the Workshop: **OpenRGB Devices** (RAM) and
    **Ambilight** (screen colours).
 4. Download the plugin zip from
-   [Releases](https://github.com/duhbinci/artemis-colorful-ajazz/releases) and
+   [Releases](https://github.com/duhbinci/artemis-rgb-plugins/releases) and
    import it under Settings > Plugins.
 5. Turn on **both** features of the plugin; they are off by default:
    - Colorful Motherboard Device Provider
@@ -66,14 +84,18 @@ a 200-LED RGB data frame, matching the reference driver.
 Requires the .NET 10 SDK and Windows targeting packs.
 
 ```powershell
-dotnet publish .\src\Artemis.Plugins.Colorful\Artemis.Plugins.Colorful.csproj -c Release
+dotnet publish .\src\Devices\Artemis.Plugins.Colorful\Artemis.Plugins.Colorful.csproj -c Release
 ```
+
+For Artemis Games, use
+`.\src\Games\Artemis.Plugins.GameLights\Artemis.Plugins.GameLights.csproj`
+instead.
 
 To build and copy the plugin into Artemis's plugin folder
 (`C:\ProgramData\Artemis\Plugins`) in one step:
 
 ```powershell
-dotnet build .\src\Artemis.Plugins.Colorful\Artemis.Plugins.Colorful.csproj -c Release -p:Platform=x64 -p:EnablePluginCopy=true
+dotnet build .\src\Devices\Artemis.Plugins.Colorful\Artemis.Plugins.Colorful.csproj -c Release -p:Platform=x64 -p:EnablePluginCopy=true
 ```
 
 Restart Artemis afterwards. The device appears under Settings > Devices as
@@ -86,7 +108,11 @@ dotnet test .\tests\Artemis.Plugins.Colorful.Tests\Artemis.Plugins.Colorful.Test
   -p:CollectCoverage=true -p:CoverletOutputFormat=cobertura -p:Threshold=80 -p:ThresholdType=line -p:ThresholdStat=total
 ```
 
-The test suite covers protocol framing for both HID transports, key-map and
+```powershell
+dotnet test .\tests\Artemis.Plugins.GameLights.Tests\Artemis.Plugins.GameLights.Tests.csproj -p:Platform=x64
+```
+
+The devices test suite covers protocol framing for both HID transports, key-map and
 layout generation, configuration parsing/sanitization, color update queues and
 live-streaming behavior. CI enforces a minimum of 80% line coverage.
 

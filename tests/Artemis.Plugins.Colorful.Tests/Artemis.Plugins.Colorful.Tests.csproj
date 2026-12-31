@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Artemis.Plugins.Colorful\Artemis.Plugins.Colorful.csproj" />
+    <ProjectReference Include="..\..\src\Devices\Artemis.Plugins.Colorful\Artemis.Plugins.Colorful.csproj" />
   </ItemGroup>
 
   <ItemGroup>

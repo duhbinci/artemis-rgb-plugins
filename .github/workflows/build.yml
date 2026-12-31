@@ -1,4 +1,4 @@
-name: Build Artemis Colorful Plugin
+name: Build plugins
 
 on:
   push:
@@ -14,15 +14,24 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Test with coverage
+      - name: Test games plugin
+        run: dotnet test tests/Artemis.Plugins.GameLights.Tests/Artemis.Plugins.GameLights.Tests.csproj -c Release -p:Platform=x64
+      - name: Test devices plugin with coverage
         run: dotnet test tests/Artemis.Plugins.Colorful.Tests/Artemis.Plugins.Colorful.Tests.csproj -c Release -p:Platform=x64 -p:CollectCoverage=true -p:CoverletOutput=TestResults/coverage -p:CoverletOutputFormat=cobertura -p:Threshold=80 -p:ThresholdType=line -p:ThresholdStat=total
       - name: Publish plugin
-        run: dotnet publish src/Artemis.Plugins.Colorful/Artemis.Plugins.Colorful.csproj -c Release -p:Platform=x64 -o publish
+        run: dotnet publish src/Devices/Artemis.Plugins.Colorful/Artemis.Plugins.Colorful.csproj -c Release -p:Platform=x64 -o publish/devices
+      - name: Publish games plugin
+        run: dotnet publish src/Games/Artemis.Plugins.GameLights/Artemis.Plugins.GameLights.csproj -c Release -p:Platform=x64 -o publish/games
       - name: Upload plugin package
         uses: actions/upload-artifact@v7
         with:
           name: Artemis.Plugins.Colorful
-          path: publish
+          path: publish/devices
+      - name: Upload games plugin package
+        uses: actions/upload-artifact@v7
+        with:
+          name: Artemis.Plugins.GameLights
+          path: publish/games
       - name: Upload coverage
         uses: actions/upload-artifact@v7
         with:
