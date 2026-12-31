@@ -134,6 +134,13 @@ Verified behavior on the target unit (2026-12-21):
   live frames (200 -> 133, 255 -> 170); green and blue are passed through
   unchanged.
 
+Correction (2026-12-31): the replies to the `0x20` header and to SAVE must be
+read. Without that the keyboard gets out of step and refuses frames (payload
+byte 3 of the reply is `FF` instead of `01`) while SetFeature still succeeds, so
+it keeps showing old colours. Reading just those two replies gives about 72 ms
+per frame with every frame accepted. An `F5` readback sent straight after a
+frame without those reads can also be refused and upset later frames.
+
 The plugin switches the keyboard to custom mode once per provider session
 (one persist flash write), then streams `0x20` frames on a background worker.
 While colours change it sends at `keyboardLiveIntervalMs` (default 60 ms); when

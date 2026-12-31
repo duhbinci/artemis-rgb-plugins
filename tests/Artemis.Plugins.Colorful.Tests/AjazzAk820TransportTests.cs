@@ -113,8 +113,9 @@ public sealed class AjazzAk820TransportTests
             sink.ApplyLivePerKey(colors);
 
             // One-time custom mode session (5 reports), then header + 8 chunks + SAVE.
+            // Replies are read for the session plus the frame's header and SAVE.
             Assert.Equal(15, channel.SetFeatureCalls.Count);
-            Assert.Equal(5, channel.GetFeatureCalls);
+            Assert.Equal(7, channel.GetFeatureCalls);
 
             AssertHeader(channel.SetFeatureCalls[0], 0x18);
             AssertHeader(channel.SetFeatureCalls[1], 0x13, value: 1);
@@ -134,10 +135,10 @@ public sealed class AjazzAk820TransportTests
             Assert.Equal(expectedFrame, actualFrame);
             AssertHeader(channel.SetFeatureCalls[14], 0x02);
 
-            // Second frame should not re-select custom mode and uses no response reads.
+            // Second frame should not re-select custom mode.
             sink.ApplyLivePerKey(colors);
             Assert.Equal(25, channel.SetFeatureCalls.Count);
-            Assert.Equal(5, channel.GetFeatureCalls);
+            Assert.Equal(9, channel.GetFeatureCalls);
             AssertHeader(channel.SetFeatureCalls[15], 0x20, value: 8);
             AssertHeader(channel.SetFeatureCalls[24], 0x02);
         }
@@ -195,6 +196,45 @@ public sealed class AjazzAk820TransportTests
         transport.ApplyLivePerKey(colors);
 
         Assert.Equal(0, attempts);
+    }
+
+    /// <summary>Refuses live headers until custom mode was selected often enough.</summary>
+    private sealed class RefusingChannel(int refusedModeSwitches) : IFeatureReportChannel
+    {
+        private byte[] _last = new byte[65];
+        public int ModeSwitches { get; private set; }
+        public int SavedFrames { get; private set; }
+
+        public void SetFeature(byte[] buffer)
+        {
+            if (buffer[1] == 0x80) ModeSwitches++;
+            if (buffer[1] == 0x04 && buffer[2] == 0x02 && _last[1] != 0x80) SavedFrames++;
+            _last = (byte[])buffer.Clone();
+        }
+
+        public void GetFeature(byte[] buffer)
+        {
+            Array.Copy(_last, buffer, 65);
+            bool refused = _last[1] == 0x04 && _last[2] == 0x20 && ModeSwitches <= refusedModeSwitches;
+            buffer[4] = refused ? (byte)0xFF : (byte)0x01;
+        }
+
+        public void Dispose() { }
+    }
+
+    [Theory]
+    [InlineData(0, 1, 8)]  // healthy: one mode switch, every frame sent
+    [InlineData(1, 2, 7)]  // first switch lost: recovered on the next frame
+    [InlineData(99, 4, 0)] // never accepted: stop after three extra flash writes
+    public void ApplyLivePerKey_RefusedFrame_ReselectsModeWithinLimit(int refused, int expectedSwitches, int expectedFrames)
+    {
+        RefusingChannel channel = new(refused);
+        using AjazzAk820Transport transport = new(channel, 0, 0);
+        for (int i = 0; i < 8; i++)
+            transport.ApplyLivePerKey(RampColors());
+
+        Assert.Equal(expectedSwitches, channel.ModeSwitches);
+        Assert.Equal(expectedFrames, channel.SavedFrames);
     }
 
     [Fact]

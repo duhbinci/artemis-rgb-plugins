@@ -36,6 +36,13 @@ public sealed class AjazzAk820Transport : IDisposable, IAjazzAk820Sink
     /// <summary>Minimum time between attempts to reopen a lost keyboard.</summary>
     private const int DefaultReconnectIntervalMs = 5000;
 
+    /// <summary>Status byte of a reply when the keyboard refuses a command.</summary>
+    private const byte StatusRefused = 0xFF;
+
+    /// <summary>Mode switches write to flash, so stop after this many in a row do not help.</summary>
+    private const int MaxModeRecoveries = 3;
+
+    private int _modeRecoveries;
     private readonly Func<IFeatureReportChannel?>? _reopen;
     private readonly int _reconnectIntervalMs;
     private IFeatureReportChannel _stream;
@@ -228,16 +235,47 @@ public sealed class AjazzAk820Transport : IDisposable, IAjazzAk820Sink
             _liveModeSelected = true;
         }
 
-        // Vendor live upload: write-only feature reports with no per-chunk
-        // readback, matching FUN_0044F0C0 / FUN_004329E0.
-        _stream.SetFeature(Control(CommandLive, 0x00, AjazzAk820KeyMap.LiveFrameChunkCount));
+        // The replies to the header and SAVE must be read: without that the
+        // keyboard gets out of step and refuses frames while SetFeature still
+        // succeeds, so it keeps showing old colours. Chunks need no readback.
+        if (!SendAccepted(Control(CommandLive, 0x00, AjazzAk820KeyMap.LiveFrameChunkCount)))
+        {
+            if (_modeRecoveries < MaxModeRecoveries)
+            {
+                _modeRecoveries++;
+                _liveModeSelected = false; // select custom mode again on the next frame
+            }
+            return;
+        }
+
+        _modeRecoveries = 0;
         for (int chunk = 0; chunk < AjazzAk820KeyMap.LiveFrameChunkCount; chunk++)
         {
             byte[] payload = new byte[FeatureReportLength];
             Array.Copy(frame, chunk * 64, payload, 1, 64);
             _stream.SetFeature(payload);
         }
-        _stream.SetFeature(Control(CommandSave, 0x00, 0));
+        SendAccepted(Control(CommandSave, 0x00, 0));
+    }
+
+    /// <summary>
+    /// Sends a command without pacing delays and reads its reply. Returns false
+    /// only when the keyboard explicitly refuses the command.
+    /// </summary>
+    private bool SendAccepted(byte[] command)
+    {
+        _stream.SetFeature(command);
+        byte[] reply = new byte[FeatureReportLength];
+        try
+        {
+            _stream.GetFeature(reply);
+        }
+        catch (IOException)
+        {
+            return true; // no reply; a lost device fails on the next write
+        }
+
+        return !(reply[1] == 0x04 && reply[2] == command[2] && reply[4] == StatusRefused);
     }
 
     private void SelectCustomMode()
